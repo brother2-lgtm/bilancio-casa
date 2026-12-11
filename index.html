@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>finanze chiantigiana • Dashboard Finanziaria Familiare</title>
+  <title>Finanze Chiantigiana 💰 • Dashboard Finanziaria Familiare</title>
   
   <!-- Tailwind CSS -->
   <script src="https://cdn.tailwindcss.com"></script>
@@ -142,9 +142,58 @@
     .toast-enter {
       animation: slideUp 0.25s ease-out forwards;
     }
+
+    /* Schermata Blocco PIN */
+    #pin-lock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: radial-gradient(circle at top, rgba(20, 29, 49, 0.97), rgba(7, 10, 19, 0.99));
+      backdrop-filter: blur(18px);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+    }
+    #pin-lock-screen.unlocked {
+      display: none;
+    }
   </style>
 </head>
 <body class="antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Schermata di Blocco PIN -->
+  <div id="pin-lock-screen">
+    <div class="tilt-card rounded-2xl p-6 sm:p-8 max-w-sm w-full text-center space-y-5">
+      <div class="w-14 h-14 mx-auto rounded-2xl bg-gradient-to-br from-cyan-500 via-blue-600 to-purple-600 flex items-center justify-center text-2xl shadow-lg shadow-cyan-500/25">
+        🔒
+      </div>
+      <div>
+        <h2 class="font-display text-xl font-bold text-white">Finanze Chiantigiana 💰</h2>
+        <p class="text-xs text-slate-400 mt-1">Inserisci il PIN a 4 cifre per sbloccare</p>
+      </div>
+      <form id="pin-unlock-form" class="space-y-3">
+        <input
+          type="password"
+          id="pin-input"
+          inputmode="numeric"
+          maxlength="4"
+          pattern="[0-9]*"
+          placeholder="••••"
+          autocomplete="off"
+          required
+          class="w-full text-center tracking-[0.6em] text-2xl font-display font-bold bg-slate-950/90 border border-slate-700/80 rounded-xl px-4 py-3 text-white placeholder-slate-600 focus:outline-none focus:border-cyan-400"
+        />
+        <p id="pin-error-msg" class="hidden text-xs font-medium text-rose-400">PIN errato. Riprova.</p>
+        <button
+          type="submit"
+          class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-sm shadow-lg shadow-cyan-500/20 transition"
+        >
+          Sblocca Dashboard
+        </button>
+      </form>
+    </div>
+  </div>
 
   <!-- Sfondo 3D Three.js -->
   <canvas id="bg-canvas"></canvas>
@@ -163,7 +212,7 @@
         <div>
           <div class="flex flex-wrap items-center gap-2">
             <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight bg-gradient-to-r from-white via-cyan-100 to-purple-200 bg-clip-text text-transparent">
-              FamilyVault 3D
+              Finanze Chiantigiana 💰
             </h1>
             <span id="cloud-status-badge" class="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center gap-1.5">
               <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
@@ -468,7 +517,7 @@
             class="sm:col-span-4 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none" />
           <input type="number" step="0.01" min="0.01" id="qb-amount" placeholder="Importo €" required
             class="sm:col-span-3 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none" />
-          <select id="qb-type" class="sm:col-span-3 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none">
+          <select id="qb-type" class="sm:col-span-3 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-sm text-white focus:outline-none">
             <option value="expense">Uscita (-)</option>
             <option value="income">Entrata (+)</option>
           </select>
@@ -483,7 +532,7 @@
             <option value="Stipendio / Entrate">💶 Stipendio / Entrate</option>
             <option value="Risparmi / Altro">💰 Risparmi / Altro</option>
           </select>
-          <select id="qb-person" class="sm:col-span-4 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none">
+          <select id="qb-person" class="sm:col-span-4 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none">
             <option value="Io">Io</option>
             <option value="Mamma">Mamma</option>
             <option value="Casa">Casa</option>
@@ -520,7 +569,7 @@
             class="sm:col-span-5 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none" />
           <input type="number" step="0.01" min="0.01" id="rec-amount" placeholder="Importo €" required
             class="sm:col-span-4 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none" />
-          <select id="rec-type" class="sm:col-span-3 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none">
+          <select id="rec-type" class="sm:col-span-3 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-sm text-white focus:outline-none">
             <option value="expense">Uscita (-)</option>
             <option value="income">Entrata (+)</option>
           </select>
@@ -533,7 +582,7 @@
             <option value="Alimentari">🛒 Alimentari</option>
             <option value="Risparmi / Altro">💰 Risparmi / Altro</option>
           </select>
-          <select id="rec-person" class="sm:col-span-4 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none">
+          <select id="rec-person" class="sm:col-span-4 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none">
             <option value="Casa">Casa</option>
             <option value="Io">Io</option>
             <option value="Mamma">Mamma</option>
@@ -705,6 +754,41 @@ Bolletta gas 84,20"
   </script>
 
   <script>
+    // -----------------------------------------------------------------------
+    // 0. BLOCCO PIN A 4 CIFRE (3332)
+    // -----------------------------------------------------------------------
+    const DASHBOARD_PIN = '3332';
+    const PIN_SESSION_KEY = 'finanze_chiantigiana_pin_ok';
+
+    function initPinLock() {
+      const lockScreen = document.getElementById('pin-lock-screen');
+      const pinForm = document.getElementById('pin-unlock-form');
+      const pinInput = document.getElementById('pin-input');
+      const errorMsg = document.getElementById('pin-error-msg');
+
+      if (!lockScreen || !pinForm || !pinInput) return;
+
+      if (sessionStorage.getItem(PIN_SESSION_KEY) === '1') {
+        lockScreen.classList.add('unlocked');
+        return;
+      }
+
+      setTimeout(() => pinInput.focus(), 60);
+
+      pinForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        if (pinInput.value.trim() === DASHBOARD_PIN) {
+          sessionStorage.setItem(PIN_SESSION_KEY, '1');
+          lockScreen.classList.add('unlocked');
+          if (errorMsg) errorMsg.classList.add('hidden');
+        } else {
+          if (errorMsg) errorMsg.classList.remove('hidden');
+          pinInput.value = '';
+          pinInput.focus();
+        }
+      });
+    }
+
     // -----------------------------------------------------------------------
     // 1. SFONDO 3D INTERATTIVO CON THREE.JS (Particelle e Rete Geometrica)
     // -----------------------------------------------------------------------
@@ -1694,6 +1778,7 @@ Bolletta gas 84,20"
     // 10. INIZIALIZZAZIONE ALL'AVVIO
     // -----------------------------------------------------------------------
     window.addEventListener('DOMContentLoaded', () => {
+      initPinLock();
       document.getElementById('month-filter').value = getCurrentMonthStr();
 
       document.getElementById('month-filter').addEventListener('change', refreshDashboard);
