@@ -1,0 +1,1712 @@
+<!DOCTYPE html>
+<html lang="it" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>FamilyVault 3D • Dashboard Finanziaria Familiare</title>
+  
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Google Fonts: Inter & Space Grotesk -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap" rel="stylesheet">
+  <!-- Chart.js per grafici interattivi -->
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <!-- Three.js per sfondo 3D interattivo -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Space Grotesk', 'sans-serif'],
+          },
+          colors: {
+            void: '#070a13',
+            obsidian: '#0d1323',
+            card: 'rgba(17, 24, 39, 0.72)',
+          }
+        }
+      }
+    }
+  </script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      background-color: #070a13;
+      color: #f1f5f9;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+      min-height: 100vh;
+    }
+
+    /* Sfondo Canvas Three.js fisso */
+    #bg-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Effetto Glassmorphism & 3D Tilt Cards */
+    .perspective-container {
+      perspective: 1100px;
+    }
+
+    .tilt-card {
+      background: linear-gradient(145deg, rgba(20, 29, 49, 0.78), rgba(10, 15, 28, 0.88));
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.14);
+      box-shadow: 0 20px 40px -15px rgba(0, 0, 0, 0.65), inset 0 1px 0 0 rgba(255, 255, 255, 0.08);
+      transform-style: preserve-3d;
+      transition: transform 0.18s ease-out, box-shadow 0.25s ease, border-color 0.25s ease;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .tilt-card::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: radial-gradient(circle at var(--mouse-x, 50%) var(--mouse-y, 50%), rgba(56, 189, 248, 0.14), transparent 65%);
+      opacity: 0;
+      transition: opacity 0.3s ease;
+      pointer-events: none;
+    }
+
+    .tilt-card:hover::before {
+      opacity: 1;
+    }
+
+    .tilt-card:hover {
+      border-color: rgba(56, 189, 248, 0.38);
+      box-shadow: 0 25px 50px -12px rgba(6, 182, 212, 0.18), inset 0 1px 0 0 rgba(255, 255, 255, 0.14);
+    }
+
+    .tilt-inner {
+      transform: translateZ(18px);
+    }
+
+    /* Bottoni Rapidi 3D Tactile */
+    .quick-btn {
+      background: linear-gradient(180deg, rgba(30, 41, 59, 0.85) 0%, rgba(15, 23, 42, 0.95) 100%);
+      border: 1px solid rgba(148, 163, 184, 0.18);
+      box-shadow: 0 6px 0 rgba(7, 10, 19, 0.95), 0 10px 20px rgba(0, 0, 0, 0.45);
+      transition: all 0.12s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .quick-btn:hover {
+      transform: translateY(-2px);
+      border-color: rgba(34, 211, 238, 0.5);
+      box-shadow: 0 8px 0 rgba(7, 10, 19, 0.95), 0 14px 25px rgba(6, 182, 212, 0.2);
+    }
+
+    .quick-btn:active {
+      transform: translateY(4px);
+      box-shadow: 0 2px 0 rgba(7, 10, 19, 0.95), 0 4px 8px rgba(0, 0, 0, 0.4);
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar {
+      width: 7px;
+      height: 7px;
+    }
+    ::-webkit-scrollbar-track {
+      background: rgba(15, 23, 42, 0.5);
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(71, 85, 105, 0.7);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(56, 189, 248, 0.7);
+    }
+
+    /* Animazione Toast */
+    @keyframes slideUp {
+      from { opacity: 0; transform: translateY(16px) scale(0.96); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .toast-enter {
+      animation: slideUp 0.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="antialiased selection:bg-cyan-500/30 selection:text-cyan-200">
+
+  <!-- Sfondo 3D Three.js -->
+  <canvas id="bg-canvas"></canvas>
+
+  <!-- Container Principale -->
+  <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 space-y-6">
+
+    <!-- HEADER & FILTRI GLOBALI -->
+    <header class="tilt-card rounded-2xl p-4 sm:p-6 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+      <div class="flex items-center gap-3.5">
+        <div class="w-12 h-12 rounded-2xl bg-gradient-to-br from-cyan-500 via-blue-600 to-purple-600 flex items-center justify-center shadow-lg shadow-cyan-500/25 shrink-0">
+          <svg class="w-7 h-7 text-white" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+            <path stroke-linecap="round" stroke-linejoin="round" d="M21 12a2.25 2.25 0 00-2.25-2.25H15a3 3 0 11-6 0H5.25A2.25 2.25 0 003 12m18 0v6a2.25 2.25 0 01-2.25 2.25H5.25A2.25 2.25 0 013 18v-6m18 0V9M3 12V9m18 0a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 9m18 0V6a2.25 2.25 0 00-2.25-2.25H5.25A2.25 2.25 0 003 6v3" />
+          </svg>
+        </div>
+        <div>
+          <div class="flex flex-wrap items-center gap-2">
+            <h1 class="font-display text-xl sm:text-2xl font-bold tracking-tight bg-gradient-to-r from-white via-cyan-100 to-purple-200 bg-clip-text text-transparent">
+              FamilyVault 3D
+            </h1>
+            <span id="cloud-status-badge" class="text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center gap-1.5">
+              <span class="w-1.5 h-1.5 rounded-full bg-amber-400 animate-pulse"></span>
+              Connessione Cloud...
+            </span>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-400">Sincronizzato in tempo reale tra PC e Telefono • Bilancio Familiare</p>
+        </div>
+      </div>
+
+      <!-- Controlli Mese, Persona e Backup -->
+      <div class="flex flex-wrap items-center gap-2.5 sm:gap-3">
+        <!-- Selettore Mese -->
+        <div class="flex items-center bg-slate-900/90 border border-slate-700/70 rounded-xl px-3 py-2">
+          <span class="text-xs text-slate-400 mr-2">📅 Mese:</span>
+          <input type="month" id="month-filter" class="bg-transparent text-sm font-medium text-white focus:outline-none cursor-pointer" />
+        </div>
+
+        <!-- Selettore Persona -->
+        <div class="flex items-center bg-slate-900/90 border border-slate-700/70 rounded-xl px-3 py-2">
+          <span class="text-xs text-slate-400 mr-2">👤 Chi:</span>
+          <select id="person-filter" class="bg-transparent text-sm font-medium text-white focus:outline-none cursor-pointer">
+            <option value="Tutti" class="bg-slate-900">Tutti (Famiglia)</option>
+            <option value="Io" class="bg-slate-900">Io</option>
+            <option value="Mamma" class="bg-slate-900">Mamma</option>
+            <option value="Casa" class="bg-slate-900">Casa / Comune</option>
+          </select>
+        </div>
+
+        <!-- Pulsante Importa Movimenti -->
+        <button onclick="openModal('import-modal')" class="px-3.5 py-2 rounded-xl bg-purple-600/20 hover:bg-purple-600/35 border border-purple-500/40 text-purple-200 text-xs sm:text-sm font-medium transition flex items-center gap-1.5">
+          <span>📥</span> Importa CSV / Testo
+        </button>
+
+        <!-- Pulsante Backup / Ripristina -->
+        <button onclick="openModal('backup-modal')" class="px-3.5 py-2 rounded-xl bg-slate-800/90 hover:bg-slate-700/90 border border-slate-600/50 text-slate-200 text-xs sm:text-sm font-medium transition flex items-center gap-1.5">
+          <span>💾</span> Backup
+        </button>
+      </div>
+    </header>
+
+    <!-- BANNER AVVISO SE FIREBASE NON ANCORA ATTIVO -->
+    <div id="firebase-warning-banner" class="hidden rounded-2xl p-4 bg-amber-950/60 border border-amber-500/40 text-amber-100 text-xs sm:text-sm flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+      <div>
+        <strong>⚠️ Sincronizzazione Cloud non ancora raggiungibile:</strong> controlla su Firebase Console che <em>Realtime Database</em> sia creato e in <em>Modalità di test</em> (o con regole <code>.read: true, .write: true</code>). Nel frattempo i dati vengono comunque salvati sul dispositivo.
+      </div>
+      <button onclick="window.location.reload()" class="px-3 py-1.5 rounded-xl bg-amber-500 text-slate-950 font-bold text-xs shrink-0 hover:bg-amber-400 transition">
+        Riprova Connessione
+      </button>
+    </div>
+
+    <!-- SEZIONE 1: KPI CARDS CON EFFETTO 3D PROSPETTICO -->
+    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 perspective-container">
+      <!-- Entrate -->
+      <div class="tilt-card rounded-2xl p-5" data-tilt>
+        <div class="tilt-inner">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Entrate del Mese</span>
+            <span class="w-9 h-9 rounded-xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400 text-lg">📈</span>
+          </div>
+          <div id="kpi-income" class="font-display text-2xl sm:text-3xl font-bold text-emerald-400">€ 0,00</div>
+          <p id="kpi-income-count" class="text-xs text-slate-400 mt-1.5">0 movimenti in entrata</p>
+        </div>
+      </div>
+
+      <!-- Uscite -->
+      <div class="tilt-card rounded-2xl p-5" data-tilt>
+        <div class="tilt-inner">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Uscite del Mese</span>
+            <span class="w-9 h-9 rounded-xl bg-rose-500/15 border border-rose-500/30 flex items-center justify-center text-rose-400 text-lg">📉</span>
+          </div>
+          <div id="kpi-expense" class="font-display text-2xl sm:text-3xl font-bold text-rose-400">€ 0,00</div>
+          <p id="kpi-expense-count" class="text-xs text-slate-400 mt-1.5">0 spese registrate</p>
+        </div>
+      </div>
+
+      <!-- Saldo Netto -->
+      <div class="tilt-card rounded-2xl p-5" data-tilt>
+        <div class="tilt-inner">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Saldo Netto Mese</span>
+            <span class="w-9 h-9 rounded-xl bg-cyan-500/15 border border-cyan-500/30 flex items-center justify-center text-cyan-400 text-lg">💎</span>
+          </div>
+          <div id="kpi-balance" class="font-display text-2xl sm:text-3xl font-bold text-cyan-300">€ 0,00</div>
+          <p id="kpi-balance-status" class="text-xs text-slate-400 mt-1.5">Differenza entrate - uscite</p>
+        </div>
+      </div>
+
+      <!-- Tasso di Risparmio -->
+      <div class="tilt-card rounded-2xl p-5" data-tilt>
+        <div class="tilt-inner">
+          <div class="flex items-center justify-between mb-3">
+            <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Tasso di Risparmio</span>
+            <span class="w-9 h-9 rounded-xl bg-purple-500/15 border border-purple-500/30 flex items-center justify-center text-purple-400 text-lg">🎯</span>
+          </div>
+          <div id="kpi-savings-rate" class="font-display text-2xl sm:text-3xl font-bold text-purple-300">0%</div>
+          <div class="w-full bg-slate-800 rounded-full h-2 mt-2.5 overflow-hidden">
+            <div id="kpi-savings-bar" class="bg-gradient-to-r from-cyan-400 to-purple-500 h-2 rounded-full transition-all duration-500" style="width: 0%"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEZIONE 2: TASTI RAPIDI 1-CLIC & VOCI FISSE MENSILI -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      
+      <!-- Colonna Sinistra (7 col): Tasti Rapidi Personalizzabili -->
+      <div class="lg:col-span-7 tilt-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
+        <div>
+          <div class="flex flex-wrap items-center justify-between gap-2 mb-4">
+            <div>
+              <h2 class="font-display text-lg font-bold text-white flex items-center gap-2">
+                <span>⚡</span> Tasti Rapidi (1-Clic)
+              </h2>
+              <p class="text-xs text-slate-400">Premi un tasto per registrare subito la cifra su PC e Telefono</p>
+            </div>
+            <button onclick="openQuickButtonsModal()" class="px-3 py-1.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-300 text-xs font-semibold transition flex items-center gap-1.5">
+              <span>⚙️</span> Gestisci / Crea Tasti
+            </button>
+          </div>
+
+          <!-- Griglia Tasti Rapidi -->
+          <div id="quick-buttons-grid" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+            <!-- Popolato dinamicamente via JS -->
+          </div>
+        </div>
+
+        <!-- Barra Inserimento Veloce Manuale -->
+        <div class="mt-6 pt-5 border-t border-slate-800/90">
+          <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-3">➕ Aggiungi Movimento Singolo</h3>
+          <form id="manual-tx-form" class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+            <input type="text" id="tx-desc" placeholder="Descrizione (es. Tabacco, Pizza, Rimborso)" required
+              class="sm:col-span-4 bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            
+            <input type="number" step="0.01" min="0.01" id="tx-amount" placeholder="Importo €" required
+              class="sm:col-span-2 bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-2 text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+            
+            <select id="tx-type" class="sm:col-span-2 bg-slate-900/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-400">
+              <option value="expense">Uscita (-)</option>
+              <option value="income">Entrata (+)</option>
+            </select>
+
+            <select id="tx-category" class="sm:col-span-2 bg-slate-900/90 border border-slate-700/80 rounded-xl px-2.5 py-2 text-sm text-white focus:outline-none focus:border-cyan-400">
+              <option value="Tabacco / Extra">🚬 Tabacco / Extra</option>
+              <option value="Alimentari">🛒 Alimentari</option>
+              <option value="Casa / Bollette">🏠 Casa / Bollette</option>
+              <option value="Trasporti">⛽ Trasporti</option>
+              <option value="Svago">🍕 Svago</option>
+              <option value="Stipendio / Entrate">💶 Stipendio / Entrate</option>
+              <option value="Risparmi / Altro">💰 Risparmi / Altro</option>
+            </select>
+
+            <div class="sm:col-span-2 flex gap-1.5">
+              <select id="tx-person" class="w-full bg-slate-900/90 border border-slate-700/80 rounded-xl px-2 py-2 text-sm text-white focus:outline-none focus:border-cyan-400">
+                <option value="Io">Io</option>
+                <option value="Mamma">Mamma</option>
+                <option value="Casa">Casa</option>
+              </select>
+              <button type="submit" title="Aggiungi" class="px-3.5 py-2 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-bold text-sm shadow-lg shadow-cyan-500/20 shrink-0 transition">
+                +
+              </button>
+            </div>
+          </form>
+        </div>
+      </div>
+
+      <!-- Colonna Destra (5 col): Voci Fisse Mensili (Stipendio, Affitto, Bollette) -->
+      <div class="lg:col-span-5 tilt-card rounded-2xl p-5 sm:p-6 flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div>
+              <h2 class="font-display text-lg font-bold text-white flex items-center gap-2">
+                <span>🔁</span> Voci Fisse Mensili
+              </h2>
+              <p class="text-xs text-slate-400">Modificando una voce si aggiorna subito anche nel mese</p>
+            </div>
+            <button onclick="openRecurringModal()" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600/60 text-slate-200 text-xs font-semibold transition">
+              ✏️ Modifica Voci
+            </button>
+          </div>
+
+          <!-- Lista compatta voci fisse -->
+          <div id="recurring-preview-list" class="space-y-2 max-h-52 overflow-y-auto pr-1 my-3">
+            <!-- Popolato via JS -->
+          </div>
+        </div>
+
+        <div class="pt-3 border-t border-slate-800/90 space-y-2">
+          <div class="flex items-center justify-between text-xs text-slate-400 px-1">
+            <span>Bilancio fisso previsto:</span>
+            <span id="recurring-net-summary" class="font-semibold text-white">€ 0,00</span>
+          </div>
+          <button onclick="applyRecurringToMonth()" class="w-full py-2.5 px-4 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-600 hover:from-emerald-400 hover:to-teal-500 text-slate-950 font-bold text-sm shadow-lg shadow-emerald-500/20 transition flex items-center justify-center gap-2">
+            <span>✨</span> Applica / Sincronizza Voci Fisse nel Mese
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEZIONE 3: GRAFICI INTERATTIVI -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+      <!-- Grafico a Ciambella: Ripartizione Spese per Categoria -->
+      <div class="lg:col-span-5 tilt-card rounded-2xl p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="font-display text-lg font-bold text-white">Spese per Categoria</h2>
+            <p class="text-xs text-slate-400">Distribuzione uscite nel mese selezionato</p>
+          </div>
+          <span class="text-xs px-2.5 py-1 rounded-lg bg-slate-800/90 text-slate-300 border border-slate-700">Interattivo</span>
+        </div>
+        <div class="relative h-64 flex items-center justify-center">
+          <canvas id="category-chart"></canvas>
+          <div id="empty-donut-msg" class="hidden absolute inset-0 flex flex-col items-center justify-center text-center pointer-events-none">
+            <span class="text-2xl mb-1">📊</span>
+            <p class="text-xs text-slate-400">Nessuna spesa in questo mese</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Grafico a Barre: Andamento Ultimi 6 Mesi Entrate vs Uscite -->
+      <div class="lg:col-span-7 tilt-card rounded-2xl p-5 sm:p-6">
+        <div class="flex items-center justify-between mb-4">
+          <div>
+            <h2 class="font-display text-lg font-bold text-white">Confronto Entrate vs Uscite</h2>
+            <p class="text-xs text-slate-400">Andamento mensile della famiglia negli ultimi 6 mesi</p>
+          </div>
+          <span class="text-xs px-2.5 py-1 rounded-lg bg-cyan-500/10 text-cyan-300 border border-cyan-500/30">Trend 6 Mesi</span>
+        </div>
+        <div class="relative h-64">
+          <canvas id="trend-chart"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- SEZIONE 4: ELENCO MOVIMENTI DEL MESE -->
+    <section class="tilt-card rounded-2xl p-5 sm:p-6">
+      <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
+        <div>
+          <h2 class="font-display text-lg font-bold text-white flex items-center gap-2">
+            <span>📋</span> Movimenti del Mese
+          </h2>
+          <p class="text-xs text-slate-400">Storico filtrato per mese e persona selezionati</p>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <input type="text" id="search-tx" placeholder="🔍 Cerca movimento..." 
+            class="bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-1.5 text-xs sm:text-sm text-white placeholder-slate-500 focus:outline-none focus:border-cyan-400" />
+          
+          <select id="filter-tx-category" class="bg-slate-900/90 border border-slate-700/80 rounded-xl px-3 py-1.5 text-xs sm:text-sm text-white focus:outline-none focus:border-cyan-400">
+            <option value="Tutte">Tutte le categorie</option>
+            <option value="Tabacco / Extra">🚬 Tabacco / Extra</option>
+            <option value="Alimentari">🛒 Alimentari</option>
+            <option value="Casa / Bollette">🏠 Casa / Bollette</option>
+            <option value="Trasporti">⛽ Trasporti</option>
+            <option value="Svago">🍕 Svago</option>
+            <option value="Stipendio / Entrate">💶 Stipendio / Entrate</option>
+            <option value="Risparmi / Altro">💰 Risparmi / Altro</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="overflow-x-auto">
+        <table class="w-full text-left border-collapse">
+          <thead>
+            <tr class="border-b border-slate-800 text-[11px] uppercase tracking-wider text-slate-400">
+              <th class="py-3 px-3">Data</th>
+              <th class="py-3 px-3">Descrizione</th>
+              <th class="py-3 px-3">Categoria</th>
+              <th class="py-3 px-3">Chi</th>
+              <th class="py-3 px-3 text-right">Importo</th>
+              <th class="py-3 px-3 text-center">Azioni</th>
+            </tr>
+          </thead>
+          <tbody id="transactions-tbody" class="divide-y divide-slate-800/60 text-sm">
+            <!-- Popolato dinamicamente -->
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODALE 1: GESTIONE TASTI RAPIDI (CREA / MODIFICA / ELIMINA)          -->
+  <!-- ===================================================================== -->
+  <div id="quick-buttons-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="font-display text-lg font-bold text-white">⚡ Personalizza Tasti Rapidi</h3>
+        <button onclick="closeModal('quick-buttons-modal')" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <!-- Form Nuovo / Modifica Tasto Rapido -->
+      <form id="quick-btn-form" class="mt-4 bg-slate-950/70 p-4 rounded-xl border border-slate-800 space-y-3">
+        <input type="hidden" id="qb-edit-id" value="" />
+        <div class="text-xs font-semibold uppercase tracking-wider text-cyan-400" id="qb-form-title">Crea Nuovo Tasto Rapido</div>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          <input type="text" id="qb-icon" placeholder="Emoji (es. 🚬)" value="🚬" maxlength="4"
+            class="sm:col-span-2 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-center text-base text-white focus:border-cyan-400 focus:outline-none" />
+          <input type="text" id="qb-label" placeholder="Nome tasto (es. Tabacco)" required
+            class="sm:col-span-4 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none" />
+          <input type="number" step="0.01" min="0.01" id="qb-amount" placeholder="Importo €" required
+            class="sm:col-span-3 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none" />
+          <select id="qb-type" class="sm:col-span-3 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none">
+            <option value="expense">Uscita (-)</option>
+            <option value="income">Entrata (+)</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          <select id="qb-category" class="sm:col-span-5 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none">
+            <option value="Tabacco / Extra">🚬 Tabacco / Extra</option>
+            <option value="Alimentari">🛒 Alimentari</option>
+            <option value="Casa / Bollette">🏠 Casa / Bollette</option>
+            <option value="Trasporti">⛽ Trasporti</option>
+            <option value="Svago">🍕 Svago</option>
+            <option value="Stipendio / Entrate">💶 Stipendio / Entrate</option>
+            <option value="Risparmi / Altro">💰 Risparmi / Altro</option>
+          </select>
+          <select id="qb-person" class="sm:col-span-4 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-cyan-400 focus:outline-none">
+            <option value="Io">Io</option>
+            <option value="Mamma">Mamma</option>
+            <option value="Casa">Casa</option>
+          </select>
+          <button type="submit" class="sm:col-span-3 py-2 px-4 rounded-xl bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold text-sm transition">
+            Salva Tasto
+          </button>
+        </div>
+      </form>
+
+      <!-- Elenco tasti rapidi esistenti -->
+      <div class="mt-4">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Tasti Attuali (Clicca matita per modificare)</div>
+        <div id="qb-manage-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODALE 2: GESTIONE VOCI FISSE MENSILI                                 -->
+  <!-- ===================================================================== -->
+  <div id="recurring-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="font-display text-lg font-bold text-white">🔁 Gestisci Entrate e Spese Fisse Mensili</h3>
+        <button onclick="closeModal('recurring-modal')" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <form id="recurring-form" class="mt-4 bg-slate-950/70 p-4 rounded-xl border border-slate-800 space-y-3">
+        <input type="hidden" id="rec-edit-id" value="" />
+        <div class="text-xs font-semibold uppercase tracking-wider text-emerald-400" id="rec-form-title">Aggiungi Voce Fissa Ricorrente</div>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          <input type="text" id="rec-desc" placeholder="Nome (es. Stipendio, Affitto, Luce)" required
+            class="sm:col-span-5 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none" />
+          <input type="number" step="0.01" min="0.01" id="rec-amount" placeholder="Importo €" required
+            class="sm:col-span-4 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none" />
+          <select id="rec-type" class="sm:col-span-3 bg-slate-900 border border-slate-700 rounded-xl px-2.5 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none">
+            <option value="expense">Uscita (-)</option>
+            <option value="income">Entrata (+)</option>
+          </select>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-2.5">
+          <select id="rec-category" class="sm:col-span-5 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none">
+            <option value="Casa / Bollette">🏠 Casa / Bollette</option>
+            <option value="Stipendio / Entrate">💶 Stipendio / Entrate</option>
+            <option value="Trasporti">⛽ Trasporti</option>
+            <option value="Alimentari">🛒 Alimentari</option>
+            <option value="Risparmi / Altro">💰 Risparmi / Altro</option>
+          </select>
+          <select id="rec-person" class="sm:col-span-4 bg-slate-900 border border-slate-700 rounded-xl px-3 py-2 text-sm text-white focus:border-emerald-400 focus:outline-none">
+            <option value="Casa">Casa</option>
+            <option value="Io">Io</option>
+            <option value="Mamma">Mamma</option>
+          </select>
+          <button type="submit" class="sm:col-span-3 py-2 px-4 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold text-sm transition">
+            Salva Voce
+          </button>
+        </div>
+      </form>
+
+      <div class="mt-4">
+        <div class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Voci Fisse Salvate</div>
+        <div id="rec-manage-list" class="space-y-2 max-h-60 overflow-y-auto pr-1"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODALE 3: IMPORTAZIONE MOVIMENTI (CSV BANCA O COPIA-INCOLLA VELOCE)   -->
+  <!-- ===================================================================== -->
+  <div id="import-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-2xl w-full p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="font-display text-lg font-bold text-white">📥 Importa Elenco Movimenti del Mese</h3>
+        <button onclick="closeModal('import-modal')" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+
+      <div class="mt-4 space-y-4">
+        <p class="text-xs text-slate-300 leading-relaxed">
+          Puoi <strong>caricare un file .CSV</strong> scaricato dalla tua banca oppure <strong>incollare un elenco rapido</strong> qui sotto (una riga per movimento, es. <code class="bg-slate-800 px-1.5 py-0.5 rounded text-cyan-300">Spesa Coop 45,50</code> oppure <code class="bg-slate-800 px-1.5 py-0.5 rounded text-emerald-300">+1200 Stipendio</code>).
+        </p>
+
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="cursor-pointer px-4 py-2 rounded-xl bg-purple-600/25 hover:bg-purple-600/40 border border-purple-500/40 text-purple-200 text-xs font-semibold transition">
+            📂 Scegli file .CSV dal PC
+            <input type="file" id="csv-file-input" accept=".csv,.txt" class="hidden" onchange="handleCSVUpload(event)" />
+          </label>
+          <div class="flex items-center gap-2 text-xs text-slate-400">
+            <span>Assegna a:</span>
+            <select id="import-default-person" class="bg-slate-800 border border-slate-700 rounded-lg px-2.5 py-1.5 text-white">
+              <option value="Io">Io</option>
+              <option value="Mamma">Mamma</option>
+              <option value="Casa">Casa</option>
+            </select>
+          </div>
+        </div>
+
+        <textarea id="bulk-paste-area" rows="6" placeholder="Incolla qui i movimenti (esempi):
+Spesa Conad 38,90
+Tabacco 7
+Benzina scooter 15
++150 Rimborso
+Bolletta gas 84,20"
+          class="w-full bg-slate-950 border border-slate-700 rounded-xl p-3 text-sm text-white placeholder-slate-600 focus:border-purple-400 focus:outline-none font-mono"></textarea>
+
+        <div class="flex items-center justify-end gap-2">
+          <button onclick="closeModal('import-modal')" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-sm">Annulla</button>
+          <button onclick="processBulkImport()" class="px-5 py-2 rounded-xl bg-gradient-to-r from-purple-500 to-cyan-500 hover:from-purple-400 hover:to-cyan-400 text-slate-950 font-bold text-sm shadow-lg transition">
+            Importa Tutti i Movimenti
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODALE 4: BACKUP & ESPORTAZIONE DATI                                  -->
+  <!-- ===================================================================== -->
+  <div id="backup-modal" class="fixed inset-0 z-50 hidden bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="bg-slate-900 border border-slate-700 rounded-2xl max-w-lg w-full p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-800">
+        <h3 class="font-display text-lg font-bold text-white">💾 Backup &amp; Trasferimento Dati</h3>
+        <button onclick="closeModal('backup-modal')" class="text-slate-400 hover:text-white text-xl leading-none">&times;</button>
+      </div>
+      <p class="text-xs text-slate-300 leading-relaxed">
+        I tuoi dati sono sincronizzati sul Cloud Firebase (<code class="text-cyan-300">bilanciosimba</code>) e salvati anche in copia locale. Puoi scaricare un file di sicurezza quando vuoi.
+      </p>
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+        <button onclick="exportBackupJSON()" class="p-3.5 rounded-xl bg-cyan-500/15 hover:bg-cyan-500/25 border border-cyan-500/40 text-cyan-200 text-xs font-semibold text-left transition">
+          <div class="text-base mb-1">📦 Scarica Backup Completo (.json)</div>
+          <div class="text-[11px] text-slate-400">Include movimenti, tasti rapidi e voci fisse</div>
+        </button>
+        <button onclick="exportTransactionsCSV()" class="p-3.5 rounded-xl bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-500/40 text-emerald-200 text-xs font-semibold text-left transition">
+          <div class="text-base mb-1">📊 Esporta Tabella Excel (.csv)</div>
+          <div class="text-[11px] text-slate-400">Apribile con Excel o Google Fogli</div>
+        </button>
+      </div>
+      <div class="pt-3 border-t border-slate-800">
+        <label class="block text-xs font-semibold text-slate-300 mb-2">Ripristina da un file Backup (.json):</label>
+        <input type="file" accept=".json" onchange="importBackupJSON(event)" class="block w-full text-xs text-slate-400 file:mr-3 file:py-2 file:px-4 file:rounded-xl file:border-0 file:text-xs file:font-semibold file:bg-slate-800 file:text-white hover:file:bg-slate-700 cursor-pointer" />
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notifica Fluttuante -->
+  <div id="toast-container" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ===================================================================== -->
+  <!-- LOGICA JAVASCRIPT COMPLETA + SINCRONIZZAZIONE FIREBASE REALTIME       -->
+  <!-- ===================================================================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+    import { getDatabase, ref, set, onValue } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-database.js";
+
+    // Configurazione Firebase del progetto bilanciosimba
+    const firebaseConfig = {
+      apiKey: "AIzaSyARC3YMdNtZJIFYJPamcbvD5D0cOOvxEU8",
+      authDomain: "bilanciosimba.firebaseapp.com",
+      databaseURL: "https://bilanciosimba-default-rtdb.europe-west1.firebasedatabase.app",
+      projectId: "bilanciosimba",
+      storageBucket: "bilanciosimba.firebasestorage.app",
+      messagingSenderId: "766802184132",
+      appId: "1:766802184132:web:3e85a7b27e2f91b5214691"
+    };
+
+    const firebaseApp = initializeApp(firebaseConfig);
+    const db = getDatabase(firebaseApp);
+    const vaultRef = ref(db, 'familyvault_shared_v1');
+
+    // Espone i metodi Firebase al resto dello script
+    window.__fbSync = {
+      connected: false,
+      pushState: async (stateObj) => {
+        try {
+          await set(vaultRef, JSON.parse(JSON.stringify(stateObj)));
+          setCloudBadge(true);
+        } catch (err) {
+          console.error("Errore salvataggio Firebase:", err);
+          setCloudBadge(false);
+        }
+      }
+    };
+
+    function setCloudBadge(isOnline) {
+      window.__fbSync.connected = isOnline;
+      const badge = document.getElementById('cloud-status-badge');
+      const banner = document.getElementById('firebase-warning-banner');
+      if (!badge) return;
+
+      if (isOnline) {
+        badge.className = "text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30 flex items-center gap-1.5";
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> Cloud Live (PC + Telefono)`;
+        if (banner) banner.classList.add('hidden');
+      } else {
+        badge.className = "text-[11px] font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-500/30 flex items-center gap-1.5";
+        badge.innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-amber-400"></span> Solo Locale`;
+        if (banner) banner.classList.remove('hidden');
+      }
+    }
+
+    // Ascolto in tempo reale: qualsiasi modifica fatta da PC o Telefono aggiorna subito l'interfaccia
+    onValue(vaultRef, (snapshot) => {
+      setCloudBadge(true);
+      const cloudData = snapshot.val();
+      if (cloudData) {
+        if (typeof window.__applyRemoteState === 'function') {
+          window.__applyRemoteState(cloudData);
+        }
+      } else {
+        // Primo avvio su Firebase: carica lo stato iniziale dal dispositivo al cloud
+        if (window.__currentAppState) {
+          window.__fbSync.pushState(window.__currentAppState);
+        }
+      }
+    }, (error) => {
+      console.error("Errore connessione Firebase Realtime:", error);
+      setCloudBadge(false);
+    });
+  </script>
+
+  <script>
+    // -----------------------------------------------------------------------
+    // 1. SFONDO 3D INTERATTIVO CON THREE.JS (Particelle e Rete Geometrica)
+    // -----------------------------------------------------------------------
+    function init3DBackground() {
+      const canvas = document.getElementById('bg-canvas');
+      if (!canvas || typeof THREE === 'undefined') return;
+
+      const scene = new THREE.Scene();
+      const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+      camera.position.z = 28;
+
+      const renderer = new THREE.WebGLRenderer({ canvas, alpha: true, antialias: true });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+
+      const particlesCount = 160;
+      const geometry = new THREE.BufferGeometry();
+      const positions = new Float32Array(particlesCount * 3);
+      const colors = new Float32Array(particlesCount * 3);
+
+      const colorCyan = new THREE.Color('#22d3ee');
+      const colorPurple = new THREE.Color('#a855f7');
+      const colorEmerald = new THREE.Color('#10b981');
+
+      for (let i = 0; i < particlesCount; i++) {
+        positions[i * 3] = (Math.random() - 0.5) * 65;
+        positions[i * 3 + 1] = (Math.random() - 0.5) * 45;
+        positions[i * 3 + 2] = (Math.random() - 0.5) * 35;
+
+        const pick = Math.random();
+        const chosenColor = pick < 0.45 ? colorCyan : (pick < 0.8 ? colorPurple : colorEmerald);
+        colors[i * 3] = chosenColor.r;
+        colors[i * 3 + 1] = chosenColor.g;
+        colors[i * 3 + 2] = chosenColor.b;
+      }
+
+      geometry.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+
+      const material = new THREE.PointsMaterial({
+        size: 0.28,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.65
+      });
+
+      const particleSystem = new THREE.Points(geometry, material);
+      scene.add(particleSystem);
+
+      const torusGeo = new THREE.TorusKnotGeometry(9, 2.4, 90, 16);
+      const torusMat = new THREE.MeshBasicMaterial({
+        color: 0x1e293b,
+        wireframe: true,
+        transparent: true,
+        opacity: 0.16
+      });
+      const torusMesh = new THREE.Mesh(torusGeo, torusMat);
+      torusMesh.position.set(12, 2, -10);
+      scene.add(torusMesh);
+
+      let mouseX = 0;
+      let mouseY = 0;
+      window.addEventListener('mousemove', (e) => {
+        mouseX = (e.clientX / window.innerWidth - 0.5) * 2;
+        mouseY = (e.clientY / window.innerHeight - 0.5) * 2;
+      });
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+      });
+
+      function animate() {
+        requestAnimationFrame(animate);
+        particleSystem.rotation.y += 0.0008;
+        particleSystem.rotation.x += 0.0004;
+        torusMesh.rotation.x += 0.0012;
+        torusMesh.rotation.y += 0.0015;
+
+        camera.position.x += (mouseX * 2.2 - camera.position.x) * 0.03;
+        camera.position.y += (-mouseY * 1.8 - camera.position.y) * 0.03;
+        camera.lookAt(scene.position);
+
+        renderer.render(scene, camera);
+      }
+      animate();
+    }
+
+    // -----------------------------------------------------------------------
+    // 2. EFFETTO 3D TILT PROSPETTICO SULLE SCHEDE KPI
+    // -----------------------------------------------------------------------
+    function init3DTiltCards() {
+      const cards = document.querySelectorAll('[data-tilt]');
+      cards.forEach(card => {
+        card.addEventListener('mousemove', (e) => {
+          const rect = card.getBoundingClientRect();
+          const x = e.clientX - rect.left;
+          const y = e.clientY - rect.top;
+          const centerX = rect.width / 2;
+          const centerY = rect.height / 2;
+
+          const rotateX = ((y - centerY) / centerY) * -6;
+          const rotateY = ((x - centerX) / centerX) * 6;
+
+          card.style.setProperty('--mouse-x', `${(x / rect.width) * 100}%`);
+          card.style.setProperty('--mouse-y', `${(y / rect.height) * 100}%`);
+          card.style.transform = `rotateX(${rotateX}deg) rotateY(${rotateY}deg) scale3d(1.015, 1.015, 1.015)`;
+        });
+
+        card.addEventListener('mouseleave', () => {
+          card.style.transform = 'rotateX(0deg) rotateY(0deg) scale3d(1, 1, 1)';
+        });
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. STATO DELL'APPLICAZIONE E SINCRONIZZAZIONE CLOUD + LOCALE
+    // -----------------------------------------------------------------------
+    const STORAGE_KEY = 'familyvault_3d_data_v1';
+
+    function getCurrentMonthStr() {
+      const now = new Date();
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    }
+
+    function getTodayDateStr(monthOverride) {
+      const now = new Date();
+      const currentMonth = getCurrentMonthStr();
+      if (monthOverride && monthOverride !== currentMonth) {
+        return `${monthOverride}-01`;
+      }
+      return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    }
+
+    const DEFAULT_STATE = {
+      quickButtons: [
+        { id: 'qb1', icon: '🚬', label: 'Tabacco', amount: 7, type: 'expense', category: 'Tabacco / Extra', person: 'Io' },
+        { id: 'qb2', icon: '🛒', label: 'Spesa Alimentare', amount: 35, type: 'expense', category: 'Alimentari', person: 'Casa' },
+        { id: 'qb3', icon: '⛽', label: 'Carburante', amount: 20, type: 'expense', category: 'Trasporti', person: 'Io' },
+        { id: 'qb4', icon: '☕', label: 'Caffè / Bar', amount: 2.50, type: 'expense', category: 'Svago', person: 'Io' },
+        { id: 'qb5', icon: '🍕', label: 'Pizza / Asporto', amount: 18, type: 'expense', category: 'Svago', person: 'Casa' },
+        { id: 'qb6', icon: '💶', label: 'Entrata Extra', amount: 50, type: 'income', category: 'Stipendio / Entrate', person: 'Io' }
+      ],
+      recurringItems: [
+        { id: 'rec1', desc: 'Stipendio Mensile', amount: 1450, type: 'income', category: 'Stipendio / Entrate', person: 'Io' },
+        { id: 'rec2', desc: 'Affitto Casa', amount: 550, type: 'expense', category: 'Casa / Bollette', person: 'Casa' },
+        { id: 'rec3', desc: 'Bollette Luce & Gas', amount: 110, type: 'expense', category: 'Casa / Bollette', person: 'Casa' },
+        { id: 'rec4', desc: 'Internet & Telefono', amount: 30, type: 'expense', category: 'Casa / Bollette', person: 'Casa' }
+      ],
+      transactions: []
+    };
+
+    let appState = loadState();
+    window.__currentAppState = appState;
+    let categoryChartInstance = null;
+    let trendChartInstance = null;
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          return {
+            quickButtons: Array.isArray(parsed.quickButtons) ? parsed.quickButtons : DEFAULT_STATE.quickButtons,
+            recurringItems: Array.isArray(parsed.recurringItems) ? parsed.recurringItems : DEFAULT_STATE.recurringItems,
+            transactions: Array.isArray(parsed.transactions) ? parsed.transactions : []
+          };
+        }
+      } catch (e) {
+        console.error('Errore lettura localStorage:', e);
+      }
+      const m = getCurrentMonthStr();
+      const seeded = JSON.parse(JSON.stringify(DEFAULT_STATE));
+      seeded.transactions = [
+        { id: 'tx_init_1', fixedId: 'rec1', monthKey: m, date: `${m}-01`, desc: 'Stipendio Mensile', amount: 1450, type: 'income', category: 'Stipendio / Entrate', person: 'Io' },
+        { id: 'tx_init_2', fixedId: 'rec2', monthKey: m, date: `${m}-02`, desc: 'Affitto Casa', amount: 550, type: 'expense', category: 'Casa / Bollette', person: 'Casa' },
+        { id: 'tx_init_3', date: `${m}-04`, desc: 'Spesa Supermercato', amount: 64.50, type: 'expense', category: 'Alimentari', person: 'Mamma' },
+        { id: 'tx_init_4', date: `${m}-05`, desc: 'Tabacco', amount: 7, type: 'expense', category: 'Tabacco / Extra', person: 'Io' },
+        { id: 'tx_init_5', date: `${m}-07`, desc: 'Carburante', amount: 20, type: 'expense', category: 'Trasporti', person: 'Io' }
+      ];
+      return seeded;
+    }
+
+    function saveState() {
+      window.__currentAppState = appState;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {
+        showToast('Errore nel salvataggio locale', 'error');
+      }
+      if (window.__fbSync && typeof window.__fbSync.pushState === 'function') {
+        window.__fbSync.pushState(appState);
+      }
+    }
+
+    // Riceve gli aggiornamenti dal cloud (es. quando tua mamma segna una spesa dal telefono)
+    window.__applyRemoteState = function(remoteData) {
+      appState = {
+        quickButtons: Array.isArray(remoteData.quickButtons) ? remoteData.quickButtons : [],
+        recurringItems: Array.isArray(remoteData.recurringItems) ? remoteData.recurringItems : [],
+        transactions: Array.isArray(remoteData.transactions) ? remoteData.transactions : []
+      };
+      window.__currentAppState = appState;
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(appState));
+      } catch (e) {}
+      renderQuickButtons();
+      renderRecurringPreview();
+      refreshDashboard();
+    };
+
+    // -----------------------------------------------------------------------
+    // 4. UTILITÀ DI FORMATTAZIONE & NOTIFICHE TOAST
+    // -----------------------------------------------------------------------
+    function formatEuro(val) {
+      return new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(val);
+    }
+
+    function showToast(message, type = 'success') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      const borderClass = type === 'error' ? 'border-rose-500/50 bg-rose-950/90 text-rose-100' : 'border-cyan-500/50 bg-slate-900/95 text-cyan-100';
+      toast.className = `toast-enter pointer-events-auto px-4 py-3 rounded-xl border ${borderClass} shadow-xl backdrop-blur-md text-xs sm:text-sm font-medium flex items-center gap-2`;
+      toast.innerHTML = `<span>${type === 'error' ? '⚠️' : '✅'}</span><span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(10px)';
+        toast.style.transition = 'all 0.25s ease';
+        setTimeout(() => toast.remove(), 260);
+      }, 2800);
+    }
+
+    function openModal(id) {
+      document.getElementById(id).classList.remove('hidden');
+    }
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. RENDERING TASTI RAPIDI & AZIONE 1-CLIC
+    // -----------------------------------------------------------------------
+    function renderQuickButtons() {
+      const grid = document.getElementById('quick-buttons-grid');
+      grid.innerHTML = '';
+
+      appState.quickButtons.forEach(btn => {
+        const isIncome = btn.type === 'income';
+        const amountColor = isIncome ? 'text-emerald-400' : 'text-rose-400';
+        const sign = isIncome ? '+' : '-';
+
+        const el = document.createElement('button');
+        el.type = 'button';
+        el.className = 'quick-btn rounded-xl p-3 text-left flex flex-col justify-between group';
+        el.onclick = () => triggerQuickButton(btn);
+        el.innerHTML = `
+          <div class="flex items-center justify-between w-full mb-1.5">
+            <span class="text-xl">${btn.icon || '⚡'}</span>
+            <span class="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-400 group-hover:text-cyan-300 transition">${btn.person}</span>
+          </div>
+          <div class="font-semibold text-xs sm:text-sm text-white truncate w-full">${btn.label}</div>
+          <div class="font-display font-bold text-sm sm:text-base ${amountColor} mt-0.5">${sign}${formatEuro(btn.amount)}</div>
+        `;
+        grid.appendChild(el);
+      });
+    }
+
+    function triggerQuickButton(btn) {
+      const selectedMonth = document.getElementById('month-filter').value || getCurrentMonthStr();
+      const newTx = {
+        id: 'tx_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        date: getTodayDateStr(selectedMonth),
+        desc: btn.label,
+        amount: parseFloat(btn.amount),
+        type: btn.type,
+        category: btn.category,
+        person: btn.person
+      };
+      appState.transactions.unshift(newTx);
+      saveState();
+      refreshDashboard();
+      showToast(`Registrato: ${btn.icon} ${btn.label} (${btn.type === 'income' ? '+' : '-'}${formatEuro(btn.amount)})`);
+    }
+
+    function openQuickButtonsModal() {
+      resetQuickBtnForm();
+      renderQuickButtonsManageList();
+      openModal('quick-buttons-modal');
+    }
+
+    function resetQuickBtnForm() {
+      document.getElementById('qb-edit-id').value = '';
+      document.getElementById('qb-form-title').textContent = 'Crea Nuovo Tasto Rapido';
+      document.getElementById('qb-icon').value = '⚡';
+      document.getElementById('qb-label').value = '';
+      document.getElementById('qb-amount').value = '';
+      document.getElementById('qb-type').value = 'expense';
+      document.getElementById('qb-category').value = 'Tabacco / Extra';
+      document.getElementById('qb-person').value = 'Io';
+    }
+
+    function renderQuickButtonsManageList() {
+      const list = document.getElementById('qb-manage-list');
+      list.innerHTML = '';
+      appState.quickButtons.forEach(btn => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm';
+        row.innerHTML = `
+          <div class="flex items-center gap-2.5 truncate">
+            <span class="text-lg">${btn.icon}</span>
+            <div>
+              <div class="font-semibold text-white">${btn.label} <span class="${btn.type === 'income' ? 'text-emerald-400' : 'text-rose-400'} font-bold ml-1">${btn.type === 'income' ? '+' : '-'}${formatEuro(btn.amount)}</span></div>
+              <div class="text-[11px] text-slate-400">${btn.category} • ${btn.person}</div>
+            </div>
+          </div>
+          <div class="flex items-center gap-1.5 shrink-0">
+            <button type="button" onclick="editQuickBtn('${btn.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-cyan-600/30 text-cyan-300 text-xs">✏️</button>
+            <button type="button" onclick="deleteQuickBtn('${btn.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600/30 text-rose-300 text-xs">🗑️</button>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    document.getElementById('quick-btn-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('qb-edit-id').value;
+      const item = {
+        id: editId || 'qb_' + Date.now(),
+        icon: document.getElementById('qb-icon').value.trim() || '⚡',
+        label: document.getElementById('qb-label').value.trim(),
+        amount: parseFloat(document.getElementById('qb-amount').value),
+        type: document.getElementById('qb-type').value,
+        category: document.getElementById('qb-category').value,
+        person: document.getElementById('qb-person').value
+      };
+
+      if (editId) {
+        const idx = appState.quickButtons.findIndex(x => x.id === editId);
+        if (idx !== -1) appState.quickButtons[idx] = item;
+        showToast('Tasto rapido aggiornato!');
+      } else {
+        appState.quickButtons.push(item);
+        showToast('Nuovo tasto rapido creato!');
+      }
+
+      saveState();
+      resetQuickBtnForm();
+      renderQuickButtons();
+      renderQuickButtonsManageList();
+    });
+
+    function editQuickBtn(id) {
+      const btn = appState.quickButtons.find(x => x.id === id);
+      if (!btn) return;
+      document.getElementById('qb-edit-id').value = btn.id;
+      document.getElementById('qb-form-title').textContent = 'Modifica Tasto Rapido';
+      document.getElementById('qb-icon').value = btn.icon;
+      document.getElementById('qb-label').value = btn.label;
+      document.getElementById('qb-amount').value = btn.amount;
+      document.getElementById('qb-type').value = btn.type;
+      document.getElementById('qb-category').value = btn.category;
+      document.getElementById('qb-person').value = btn.person;
+    }
+
+    function deleteQuickBtn(id) {
+      appState.quickButtons = appState.quickButtons.filter(x => x.id !== id);
+      saveState();
+      renderQuickButtons();
+      renderQuickButtonsManageList();
+      showToast('Tasto rapido eliminato');
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. VOCI FISSE MENSILI (STIPENDIO, AFFITTO, BOLLETTE)
+    // -----------------------------------------------------------------------
+    function renderRecurringPreview() {
+      const list = document.getElementById('recurring-preview-list');
+      list.innerHTML = '';
+      let net = 0;
+
+      appState.recurringItems.forEach(item => {
+        const isInc = item.type === 'income';
+        net += isInc ? item.amount : -item.amount;
+
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-slate-900/75 border border-slate-800/90 rounded-xl px-3 py-2 text-xs';
+        row.innerHTML = `
+          <div class="truncate pr-2">
+            <span class="font-semibold text-slate-200">${item.desc}</span>
+            <span class="text-[11px] text-slate-500 ml-1.5">(${item.person})</span>
+          </div>
+          <span class="font-display font-bold shrink-0 ${isInc ? 'text-emerald-400' : 'text-rose-400'}">
+            ${isInc ? '+' : '-'}${formatEuro(item.amount)}
+          </span>
+        `;
+        list.appendChild(row);
+      });
+
+      const summaryEl = document.getElementById('recurring-net-summary');
+      summaryEl.textContent = (net >= 0 ? '+' : '') + formatEuro(net);
+      summaryEl.className = `font-display font-bold ${net >= 0 ? 'text-emerald-400' : 'text-rose-400'}`;
+    }
+
+    function applyRecurringToMonth() {
+      if (appState.recurringItems.length === 0) {
+        showToast('Nessuna voce fissa configurata', 'error');
+        return;
+      }
+      const selectedMonth = document.getElementById('month-filter').value || getCurrentMonthStr();
+      let addedCount = 0;
+      let updatedCount = 0;
+
+      appState.recurringItems.forEach((item, idx) => {
+        const existingTx = appState.transactions.find(tx =>
+          (tx.monthKey === selectedMonth || tx.date.startsWith(selectedMonth)) &&
+          (tx.fixedId === item.id || (!tx.fixedId && tx.desc.toLowerCase() === item.desc.toLowerCase()))
+        );
+
+        if (existingTx) {
+          existingTx.fixedId = item.id;
+          existingTx.monthKey = selectedMonth;
+          existingTx.desc = item.desc;
+          existingTx.amount = parseFloat(item.amount);
+          existingTx.type = item.type;
+          existingTx.category = item.category;
+          existingTx.person = item.person;
+          updatedCount++;
+        } else {
+          appState.transactions.unshift({
+            id: 'tx_rec_' + Date.now() + '_' + idx,
+            fixedId: item.id,
+            monthKey: selectedMonth,
+            date: `${selectedMonth}-01`,
+            desc: item.desc,
+            amount: parseFloat(item.amount),
+            type: item.type,
+            category: item.category,
+            person: item.person
+          });
+          addedCount++;
+        }
+      });
+
+      saveState();
+      refreshDashboard();
+      if (addedCount > 0 && updatedCount > 0) {
+        showToast(`Inserite ${addedCount} e aggiornate ${updatedCount} voci fisse in ${selectedMonth}!`);
+      } else if (addedCount > 0) {
+        showToast(`Inserite ${addedCount} voci fisse nel mese ${selectedMonth}!`);
+      } else {
+        showToast(`Sincronizzate e aggiornate ${updatedCount} voci fisse in ${selectedMonth}!`);
+      }
+    }
+
+    function openRecurringModal() {
+      resetRecurringForm();
+      renderRecurringManageList();
+      openModal('recurring-modal');
+    }
+
+    function resetRecurringForm() {
+      document.getElementById('rec-edit-id').value = '';
+      document.getElementById('rec-form-title').textContent = 'Aggiungi Voce Fissa Ricorrente';
+      document.getElementById('rec-desc').value = '';
+      document.getElementById('rec-amount').value = '';
+      document.getElementById('rec-type').value = 'expense';
+      document.getElementById('rec-category').value = 'Casa / Bollette';
+      document.getElementById('rec-person').value = 'Casa';
+    }
+
+    function renderRecurringManageList() {
+      const list = document.getElementById('rec-manage-list');
+      list.innerHTML = '';
+      appState.recurringItems.forEach(item => {
+        const row = document.createElement('div');
+        row.className = 'flex items-center justify-between bg-slate-950/80 border border-slate-800 rounded-xl px-3 py-2 text-xs sm:text-sm';
+        row.innerHTML = `
+          <div>
+            <div class="font-semibold text-white">${item.desc} <span class="${item.type === 'income' ? 'text-emerald-400' : 'text-rose-400'} font-bold ml-1">${item.type === 'income' ? '+' : '-'}${formatEuro(item.amount)}</span></div>
+            <div class="text-[11px] text-slate-400">${item.category} • ${item.person}</div>
+          </div>
+          <div class="flex items-center gap-1.5">
+            <button type="button" onclick="editRecurring('${item.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-cyan-600/30 text-cyan-300 text-xs">✏️</button>
+            <button type="button" onclick="deleteRecurring('${item.id}')" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-rose-600/30 text-rose-300 text-xs">🗑️</button>
+          </div>
+        `;
+        list.appendChild(row);
+      });
+    }
+
+    document.getElementById('recurring-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const editId = document.getElementById('rec-edit-id').value;
+      const selectedMonth = document.getElementById('month-filter').value || getCurrentMonthStr();
+      const oldItem = editId ? appState.recurringItems.find(x => x.id === editId) : null;
+
+      const item = {
+        id: editId || 'rec_' + Date.now(),
+        desc: document.getElementById('rec-desc').value.trim(),
+        amount: parseFloat(document.getElementById('rec-amount').value),
+        type: document.getElementById('rec-type').value,
+        category: document.getElementById('rec-category').value,
+        person: document.getElementById('rec-person').value
+      };
+
+      if (editId) {
+        const idx = appState.recurringItems.findIndex(x => x.id === editId);
+        if (idx !== -1) appState.recurringItems[idx] = item;
+
+        let syncedCount = 0;
+        appState.transactions.forEach(tx => {
+          const isInSelectedMonth = tx.monthKey === selectedMonth || tx.date.startsWith(selectedMonth);
+          const matchesById = tx.fixedId === editId;
+          const matchesLegacy = !tx.fixedId && oldItem && tx.desc.toLowerCase() === oldItem.desc.toLowerCase();
+
+          if (isInSelectedMonth && (matchesById || matchesLegacy)) {
+            tx.fixedId = editId;
+            tx.monthKey = selectedMonth;
+            tx.desc = item.desc;
+            tx.amount = item.amount;
+            tx.type = item.type;
+            tx.category = item.category;
+            tx.person = item.person;
+            syncedCount++;
+          }
+        });
+
+        showToast(syncedCount > 0
+          ? 'Voce fissa e movimento del mese aggiornati!'
+          : 'Voce fissa aggiornata!');
+      } else {
+        appState.recurringItems.push(item);
+        showToast('Nuova voce fissa aggiunta!');
+      }
+
+      saveState();
+      resetRecurringForm();
+      renderRecurringPreview();
+      renderRecurringManageList();
+      refreshDashboard();
+    });
+
+    function editRecurring(id) {
+      const item = appState.recurringItems.find(x => x.id === id);
+      if (!item) return;
+      document.getElementById('rec-edit-id').value = item.id;
+      document.getElementById('rec-form-title').textContent = 'Modifica Voce Fissa';
+      document.getElementById('rec-desc').value = item.desc;
+      document.getElementById('rec-amount').value = item.amount;
+      document.getElementById('rec-type').value = item.type;
+      document.getElementById('rec-category').value = item.category;
+      document.getElementById('rec-person').value = item.person;
+    }
+
+    function deleteRecurring(id) {
+      const selectedMonth = document.getElementById('month-filter').value || getCurrentMonthStr();
+      const targetItem = appState.recurringItems.find(x => x.id === id);
+
+      appState.recurringItems = appState.recurringItems.filter(x => x.id !== id);
+
+      const beforeLen = appState.transactions.length;
+      appState.transactions = appState.transactions.filter(tx => {
+        const isInSelectedMonth = tx.monthKey === selectedMonth || tx.date.startsWith(selectedMonth);
+        if (!isInSelectedMonth) return true;
+        if (tx.fixedId === id) return false;
+        if (!tx.fixedId && targetItem && tx.desc.toLowerCase() === targetItem.desc.toLowerCase()) return false;
+        return true;
+      });
+      const removedFromMonth = beforeLen !== appState.transactions.length;
+
+      saveState();
+      renderRecurringPreview();
+      renderRecurringManageList();
+      refreshDashboard();
+      showToast(removedFromMonth
+        ? 'Voce fissa e movimento del mese rimossi'
+        : 'Voce fissa rimossa');
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. INSERIMENTO SINGOLO & IMPORTAZIONE CSV / COPIA-INCOLLA
+    // -----------------------------------------------------------------------
+    document.getElementById('manual-tx-form').addEventListener('submit', (e) => {
+      e.preventDefault();
+      const selectedMonth = document.getElementById('month-filter').value || getCurrentMonthStr();
+      const desc = document.getElementById('tx-desc').value.trim();
+      const amount = parseFloat(document.getElementById('tx-amount').value);
+      const type = document.getElementById('tx-type').value;
+      const category = document.getElementById('tx-category').value;
+      const person = document.getElementById('tx-person').value;
+
+      if (!desc || isNaN(amount) || amount <= 0) return;
+
+      appState.transactions.unshift({
+        id: 'tx_' + Date.now(),
+        date: getTodayDateStr(selectedMonth),
+        desc,
+        amount,
+        type,
+        category,
+        person
+      });
+
+      saveState();
+      document.getElementById('tx-desc').value = '';
+      document.getElementById('tx-amount').value = '';
+      refreshDashboard();
+      showToast(`Aggiunto: ${desc} (${type === 'income' ? '+' : '-'}${formatEuro(amount)})`);
+    });
+
+    function deleteTransaction(id) {
+      appState.transactions = appState.transactions.filter(t => t.id !== id);
+      saveState();
+      refreshDashboard();
+      showToast('Movimento eliminato');
+    }
+
+    function guessCategoryFromText(text) {
+      const lower = text.toLowerCase();
+      if (lower.includes('tabacc') || lower.includes('sigaret') || lower.includes('iqos')) return 'Tabacco / Extra';
+      if (lower.includes('coop') || lower.includes('conad') || lower.includes('lidl') || lower.includes('esselunga') || lower.includes('spesa') || lower.includes('supermercat') || lower.includes('alimentar')) return 'Alimentari';
+      if (lower.includes('affitt') || lower.includes('luce') || lower.includes('gas') || lower.includes('acqua') || lower.includes('bollett') || lower.includes('enel') || lower.includes('tim') || lower.includes('vodafone') || lower.includes('internet')) return 'Casa / Bollette';
+      if (lower.includes('benzin') || lower.includes('eni') || lower.includes('q8') || lower.includes('carburant') || lower.includes('auto') || lower.includes('scooter') || lower.includes('treno') || lower.includes('autobus')) return 'Trasporti';
+      if (lower.includes('pizz') || lower.includes('bar') || lower.includes('caff') || lower.includes('ristorant') || lower.includes('cinema') || lower.includes('amazon')) return 'Svago';
+      if (lower.includes('stipend') || lower.includes('bonific') || lower.includes('rimbors') || lower.includes('entrat')) return 'Stipendio / Entrate';
+      return 'Risparmi / Altro';
+    }
+
+    function handleCSVUpload(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        document.getElementById('bulk-paste-area').value = e.target.result;
+        showToast('File letto! Controlla le righe e clicca Importa.');
+      };
+      reader.readAsText(file);
+    }
+
+    function processBulkImport() {
+      const rawText = document.getElementById('bulk-paste-area').value.trim();
+      if (!rawText) {
+        showToast('Incolla almeno una riga da importare', 'error');
+        return;
+      }
+
+      const selectedMonth = document.getElementById('month-filter').value || getCurrentMonthStr();
+      const defaultPerson = document.getElementById('import-default-person').value;
+      const lines = rawText.split(/\r?\n/).map(l => l.trim()).filter(Boolean);
+      let imported = 0;
+
+      lines.forEach((line, index) => {
+        const match = line.match(/([+-]?\s*\d+(?:[.,]\d{1,2})?)/);
+        if (!match) return;
+
+        const rawNumStr = match[1].replace(/\s+/g, '').replace(',', '.');
+        const numericVal = parseFloat(rawNumStr);
+        if (isNaN(numericVal) || numericVal === 0) return;
+
+        const isPositive = rawNumStr.startsWith('+');
+        const amount = Math.abs(numericVal);
+        let desc = line.replace(match[0], '').replace(/[;|"\t]/g, ' ').trim();
+        if (!desc) desc = 'Movimento importato';
+
+        const category = guessCategoryFromText(desc);
+        const type = isPositive || category === 'Stipendio / Entrate' ? 'income' : 'expense';
+
+        appState.transactions.unshift({
+          id: 'tx_imp_' + Date.now() + '_' + index,
+          date: getTodayDateStr(selectedMonth),
+          desc,
+          amount,
+          type,
+          category,
+          person: defaultPerson
+        });
+        imported++;
+      });
+
+      if (imported > 0) {
+        saveState();
+        document.getElementById('bulk-paste-area').value = '';
+        closeModal('import-modal');
+        refreshDashboard();
+        showToast(`Importati con successo ${imported} movimenti!`);
+      } else {
+        showToast('Nessun importo valido riconosciuto nelle righe', 'error');
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 8. BACKUP & ESPORTAZIONE
+    // -----------------------------------------------------------------------
+    function exportBackupJSON() {
+      const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(appState, null, 2));
+      const dlAnchor = document.createElement('a');
+      dlAnchor.setAttribute("href", dataStr);
+      dlAnchor.setAttribute("download", `FamilyVault3D_Backup_${getCurrentMonthStr()}.json`);
+      document.body.appendChild(dlAnchor);
+      dlAnchor.click();
+      dlAnchor.remove();
+      showToast('Backup JSON scaricato!');
+    }
+
+    function exportTransactionsCSV() {
+      const headers = ['Data', 'Descrizione', 'Categoria', 'Persona', 'Tipo', 'Importo'];
+      const rows = appState.transactions.map(t => [
+        t.date,
+        `"${t.desc.replace(/"/g, '""')}"`,
+        `"${t.category}"`,
+        t.person,
+        t.type === 'income' ? 'Entrata' : 'Uscita',
+        (t.type === 'income' ? t.amount : -t.amount).toFixed(2).replace('.', ',')
+      ]);
+      const csvContent = "data:text/csv;charset=utf-8," + [headers.join(';'), ...rows.map(r => r.join(';'))].join('\n');
+      const dlAnchor = document.createElement('a');
+      dlAnchor.setAttribute("href", encodeURI(csvContent));
+      dlAnchor.setAttribute("download", `Movimenti_Famiglia_${getCurrentMonthStr()}.csv`);
+      document.body.appendChild(dlAnchor);
+      dlAnchor.click();
+      dlAnchor.remove();
+      showToast('Tabella CSV esportata!');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = (e) => {
+        try {
+          const parsed = JSON.parse(e.target.result);
+          if (parsed && Array.isArray(parsed.transactions)) {
+            appState = parsed;
+            saveState();
+            renderQuickButtons();
+            renderRecurringPreview();
+            refreshDashboard();
+            closeModal('backup-modal');
+            showToast('Backup ripristinato con successo!');
+          } else {
+            showToast('File di backup non valido', 'error');
+          }
+        } catch (err) {
+          showToast('Errore durante la lettura del file JSON', 'error');
+        }
+      };
+      reader.readAsText(file);
+    }
+
+    // -----------------------------------------------------------------------
+    // 9. AGGIORNAMENTO KPI, TABELLA E GRAFICI CHART.JS
+    // -----------------------------------------------------------------------
+    function getFilteredTransactions() {
+      const selectedMonth = document.getElementById('month-filter').value || getCurrentMonthStr();
+      const selectedPerson = document.getElementById('person-filter').value;
+
+      return appState.transactions.filter(tx => {
+        const matchMonth = tx.date.startsWith(selectedMonth);
+        const matchPerson = selectedPerson === 'Tutti' || tx.person === selectedPerson;
+        return matchMonth && matchPerson;
+      });
+    }
+
+    function refreshDashboard() {
+      const filtered = getFilteredTransactions();
+
+      let income = 0;
+      let incomeCount = 0;
+      let expense = 0;
+      let expenseCount = 0;
+
+      filtered.forEach(tx => {
+        if (tx.type === 'income') {
+          income += tx.amount;
+          incomeCount++;
+        } else {
+          expense += tx.amount;
+          expenseCount++;
+        }
+      });
+
+      const balance = income - expense;
+      const savingsRate = income > 0 ? Math.max(0, Math.round((balance / income) * 100)) : 0;
+
+      document.getElementById('kpi-income').textContent = formatEuro(income);
+      document.getElementById('kpi-income-count').textContent = `${incomeCount} ${incomeCount === 1 ? 'entrata registrata' : 'entrate registrate'}`;
+
+      document.getElementById('kpi-expense').textContent = formatEuro(expense);
+      document.getElementById('kpi-expense-count').textContent = `${expenseCount} ${expenseCount === 1 ? 'spesa registrata' : 'spese registrate'}`;
+
+      const balEl = document.getElementById('kpi-balance');
+      balEl.textContent = (balance >= 0 ? '+' : '') + formatEuro(balance);
+      balEl.className = `font-display text-2xl sm:text-3xl font-bold ${balance >= 0 ? 'text-cyan-300' : 'text-rose-400'}`;
+      document.getElementById('kpi-balance-status').textContent = balance >= 0 ? 'Bilancio in positivo 👍' : 'Attenzione: uscite superiori alle entrate';
+
+      document.getElementById('kpi-savings-rate').textContent = `${savingsRate}%`;
+      document.getElementById('kpi-savings-bar').style.width = `${Math.min(100, savingsRate)}%`;
+
+      renderTransactionsTable(filtered);
+      updateCharts(filtered);
+    }
+
+    function renderTransactionsTable(monthTxs) {
+      const tbody = document.getElementById('transactions-tbody');
+      const searchQuery = document.getElementById('search-tx').value.toLowerCase().trim();
+      const catFilter = document.getElementById('filter-tx-category').value;
+
+      const visibleTxs = monthTxs.filter(tx => {
+        const matchSearch = !searchQuery || tx.desc.toLowerCase().includes(searchQuery) || tx.category.toLowerCase().includes(searchQuery);
+        const matchCat = catFilter === 'Tutte' || tx.category === catFilter;
+        return matchSearch && matchCat;
+      });
+
+      tbody.innerHTML = '';
+
+      if (visibleTxs.length === 0) {
+        tbody.innerHTML = `
+          <tr>
+            <td colspan="6" class="py-8 text-center text-slate-500 text-xs sm:text-sm">
+              Nessun movimento trovato per questi filtri. Usa i tasti rapidi in alto per iniziare!
+            </td>
+          </tr>
+        `;
+        return;
+      }
+
+      visibleTxs.forEach(tx => {
+        const isInc = tx.type === 'income';
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-slate-800/40 transition';
+        tr.innerHTML = `
+          <td class="py-3 px-3 text-xs text-slate-400 whitespace-nowrap">${tx.date.split('-').reverse().join('/')}</td>
+          <td class="py-3 px-3 font-medium text-white">${tx.desc}</td>
+          <td class="py-3 px-3">
+            <span class="text-xs px-2.5 py-1 rounded-lg bg-slate-800/90 border border-slate-700/70 text-slate-300 whitespace-nowrap">
+              ${tx.category}
+            </span>
+          </td>
+          <td class="py-3 px-3 text-xs text-slate-300">${tx.person}</td>
+          <td class="py-3 px-3 text-right font-display font-bold whitespace-nowrap ${isInc ? 'text-emerald-400' : 'text-rose-400'}">
+            ${isInc ? '+' : '-'}${formatEuro(tx.amount)}
+          </td>
+          <td class="py-3 px-3 text-center">
+            <button onclick="deleteTransaction('${tx.id}')" title="Elimina" class="p-1.5 rounded-lg hover:bg-rose-500/20 text-slate-400 hover:text-rose-400 transition">
+              🗑️
+            </button>
+          </td>
+        `;
+        tbody.appendChild(tr);
+      });
+    }
+
+    function updateCharts(monthTxs) {
+      const expenseByCat = {};
+      monthTxs.filter(t => t.type === 'expense').forEach(t => {
+        expenseByCat[t.category] = (expenseByCat[t.category] || 0) + t.amount;
+      });
+
+      const catLabels = Object.keys(expenseByCat);
+      const catValues = Object.values(expenseByCat);
+      const emptyMsg = document.getElementById('empty-donut-msg');
+
+      if (catLabels.length === 0) {
+        emptyMsg.classList.remove('hidden');
+      } else {
+        emptyMsg.classList.add('hidden');
+      }
+
+      const donutCtx = document.getElementById('category-chart').getContext('2d');
+      if (categoryChartInstance) categoryChartInstance.destroy();
+
+      categoryChartInstance = new Chart(donutCtx, {
+        type: 'doughnut',
+        data: {
+          labels: catLabels,
+          datasets: [{
+            data: catValues,
+            backgroundColor: ['#22d3ee', '#a855f7', '#f43f5e', '#f59e0b', '#10b981', '#6366f1', '#ec4899'],
+            borderColor: '#0d1323',
+            borderWidth: 3,
+            hoverOffset: 8
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '66%',
+          plugins: {
+            legend: {
+              position: 'right',
+              labels: { color: '#cbd5e1', font: { size: 11, family: 'Inter' }, boxWidth: 12, padding: 12 }
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.label}: ${formatEuro(ctx.parsed)}`
+              }
+            }
+          }
+        }
+      });
+
+      const selectedPerson = document.getElementById('person-filter').value;
+      const baseMonth = document.getElementById('month-filter').value || getCurrentMonthStr();
+      const [baseYear, baseM] = baseMonth.split('-').map(Number);
+
+      const monthsList = [];
+      const monthNames = ['Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago', 'Set', 'Ott', 'Nov', 'Dic'];
+
+      for (let i = 5; i >= 0; i--) {
+        const d = new Date(baseYear, baseM - 1 - i, 1);
+        const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+        monthsList.push({
+          ym,
+          label: `${monthNames[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`
+        });
+      }
+
+      const incomeSeries = monthsList.map(m => {
+        return appState.transactions
+          .filter(t => t.date.startsWith(m.ym) && t.type === 'income' && (selectedPerson === 'Tutti' || t.person === selectedPerson))
+          .reduce((acc, cur) => acc + cur.amount, 0);
+      });
+
+      const expenseSeries = monthsList.map(m => {
+        return appState.transactions
+          .filter(t => t.date.startsWith(m.ym) && t.type === 'expense' && (selectedPerson === 'Tutti' || t.person === selectedPerson))
+          .reduce((acc, cur) => acc + cur.amount, 0);
+      });
+
+      const barCtx = document.getElementById('trend-chart').getContext('2d');
+      if (trendChartInstance) trendChartInstance.destroy();
+
+      trendChartInstance = new Chart(barCtx, {
+        type: 'bar',
+        data: {
+          labels: monthsList.map(m => m.label),
+          datasets: [
+            {
+              label: 'Entrate',
+              data: incomeSeries,
+              backgroundColor: 'rgba(16, 185, 129, 0.82)',
+              borderRadius: 6
+            },
+            {
+              label: 'Uscite',
+              data: expenseSeries,
+              backgroundColor: 'rgba(244, 63, 94, 0.82)',
+              borderRadius: 6
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          scales: {
+            x: {
+              grid: { display: false },
+              ticks: { color: '#94a3b8', font: { size: 11 } }
+            },
+            y: {
+              grid: { color: 'rgba(148, 163, 184, 0.1)' },
+              ticks: {
+                color: '#94a3b8',
+                font: { size: 11 },
+                callback: (val) => '€' + val
+              }
+            }
+          },
+          plugins: {
+            legend: {
+              labels: { color: '#cbd5e1', font: { size: 12 } }
+            },
+            tooltip: {
+              callbacks: {
+                label: (ctx) => ` ${ctx.dataset.label}: ${formatEuro(ctx.parsed.y)}`
+              }
+            }
+          }
+        }
+      });
+    }
+
+    // -----------------------------------------------------------------------
+    // 10. INIZIALIZZAZIONE ALL'AVVIO
+    // -----------------------------------------------------------------------
+    window.addEventListener('DOMContentLoaded', () => {
+      document.getElementById('month-filter').value = getCurrentMonthStr();
+
+      document.getElementById('month-filter').addEventListener('change', refreshDashboard);
+      document.getElementById('person-filter').addEventListener('change', refreshDashboard);
+      document.getElementById('search-tx').addEventListener('input', () => renderTransactionsTable(getFilteredTransactions()));
+      document.getElementById('filter-tx-category').addEventListener('change', () => renderTransactionsTable(getFilteredTransactions()));
+
+      init3DBackground();
+      init3DTiltCards();
+      renderQuickButtons();
+      renderRecurringPreview();
+      refreshDashboard();
+    });
+  </script>
+</body>
+</html>
